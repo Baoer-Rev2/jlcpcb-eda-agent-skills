@@ -1,0 +1,23 @@
+{
+  "skill": "eda-mcu-bridge",
+  "project_title": "Case2_STM32_Sensor_Controller",
+  "mcu_designator": "U1",
+  "mcu_model": "STM32F103C8T6",
+  "mcu_family": "STM32",
+  "mapped_pin_count": 8,
+  "status": "PASS",
+  "issues": [],
+  "required_macros": [
+    "UART2_TX_PORT",
+    "UART2_TX_PIN",
+    "UART2_RX_PORT",
+    "UART2_RX_PIN",
+    "SPI1_SCK_PORT",
+    "SPI1_MISO_PORT",
+    "SPI1_MOSI_PORT",
+    "I2C1_SCL_PORT",
+    "I2C1_SDA_PORT",
+    "LED_STATUS_PORT",
+    "LED_STATUS_PIN"
+  ]
+}

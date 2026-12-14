@@ -1,0 +1,95 @@
+========================================================================
+嘉立创EDA AI Agent 技能套件 - 自动化校验报告
+执行时间 (UTC): 2026-12-14T15:15:36Z | Python: 3.12.12
+========================================================================
+[PASS] case1_active_filter      | 二阶 Sallen-Key 有源滤波容差诊断 -> fc=1591.55 Hz, 区间=[1500.75, 1692.24] Hz, 漂移=±6.33%, 状态=PASS
+[PASS] case2_mcu_controller     | STM32F103C8T6 引脚头文件自动生成 -> MCU=STM32F103C8T6, 映射引脚=8 个, 状态=PASS
+[PASS] case3_fault_injection    | 五维故障注入与静态门禁拦截 -> 门禁状态=GATE_BLOCKED, 检出错误=6 项
+[PASS] error_handling_security  | 异常捕获、ZipSlip 防御与中文错误提示 -> 通过 6/6 项异常与安全边界断言
+------------------------------------------------------------------------
+总计结果: ALL_PASSED (4/4)
+========================================================================
+
+{
+  "timestamp_utc": "2026-12-14T15:15:36Z",
+  "python_version": "3.12.12",
+  "overall_status": "ALL_PASSED",
+  "passed_count": 4,
+  "total_count": 4,
+  "results": [
+    {
+      "case_id": "case1_active_filter",
+      "name": "二阶 Sallen-Key 有源滤波容差诊断",
+      "passed": true,
+      "summary": "fc=1591.55 Hz, 区间=[1500.75, 1692.24] Hz, 漂移=±6.33%, 状态=PASS",
+      "details": {
+        "checks": {
+          "status_match": true,
+          "fc_nominal_match": true,
+          "fc_min_match": true,
+          "fc_max_match": true,
+          "q_match": true,
+          "cli_consistent": true
+        },
+        "sha256_short": "01913c3b7e8d"
+      }
+    },
+    {
+      "case_id": "case2_mcu_controller",
+      "name": "STM32F103C8T6 引脚头文件自动生成",
+      "passed": true,
+      "summary": "MCU=STM32F103C8T6, 映射引脚=8 个, 状态=PASS",
+      "details": {
+        "checks": {
+          "family_match": true,
+          "model_match": true,
+          "pin_count_match": true,
+          "status_match": true,
+          "all_macros_present": true,
+          "header_guard_present": true,
+          "cli_consistent": true
+        },
+        "missing_macros": [],
+        "sha256_short": "464d751f5d41"
+      }
+    },
+    {
+      "case_id": "case3_fault_injection",
+      "name": "五维故障注入与静态门禁拦截",
+      "passed": true,
+      "summary": "门禁状态=GATE_BLOCKED, 检出错误=6 项",
+      "details": {
+        "checks": {
+          "gate_blocked": true,
+          "min_errors_met": true,
+          "all_fault_codes_caught": true,
+          "cli_consistent": true
+        },
+        "found_codes": [
+          "ERR_FLOATING_CRITICAL_PIN",
+          "ERR_INCOMPLETE_BOM",
+          "ERR_INVALID_VALUE",
+          "ERR_MISSING_DECOUPLING",
+          "ERR_POWER_SHORT_RISK"
+        ],
+        "missing_codes": []
+      }
+    },
+    {
+      "case_id": "error_handling_security",
+      "name": "异常捕获、ZipSlip 防御与中文错误提示",
+      "passed": true,
+      "summary": "通过 6/6 项异常与安全边界断言",
+      "details": {
+        "checks": {
+          "cli_missing_file_nonzero": true,
+          "exc_missing_file": true,
+          "exc_bad_zip": true,
+          "exc_zip_slip": true,
+          "exc_missing_meta": true,
+          "exc_invalid_json": true
+        }
+      }
+    }
+  ]
+}

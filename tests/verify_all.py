@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""一键运行全部测试案例与异常安全校验，并输出结构化校验报告。"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+import zipfile
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "examples"))
+
+from build_fixtures import build_all_fixtures  # noqa: E402
+from eprj3_parser import (  # noqa: E402
+    Eprj3ContentError,
+    Eprj3FileNotFoundError,
+    Eprj3FormatError,
+    Eprj3SecurityError,
+    Eprj3StructureError,
+    analyze_active_filter,
+    audit_project_gate,
+    generate_mcu_header,
+    parse_eprj3,
+)
+
+
+@dataclass
+class CheckResult:
+    """单项校验结果。"""
+
+    case_id: str
+    name: str
+    passed: bool
+    summary: str
+    details: dict
+
+
+def _run_cli(args: list[str]) -> tuple[int, str, str]:
+    proc = subprocess.run(
+        [sys.executable, "-B", str(ROOT / "scripts" / "eprj3_parser.py"), *args],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def verify_case1() -> CheckResult:
+    """校验 Case 1：有源滤波器参数解析与容差边界计算。"""
+    eprj3_path = ROOT / "examples/case1_active_filter/active_filter.eprj3"
+    expected = json.loads((ROOT / "examples/case1_active_filter/expected_output.json").read_text(encoding="utf-8"))
+
+    project = parse_eprj3(eprj3_path)
+    actual = analyze_active_filter(project)
+    rc, stdout, stderr = _run_cli(["--input", str(eprj3_path), "--mode", "filter"])
+
+    assert rc == 0, f"CLI 返回非零退出码 {rc}: {stderr}"
+    cli_data = json.loads(stdout)
+
+    checks = {
+        "status_match": actual["status"] == expected["status"],
+        "fc_nominal_match": actual["nominal_fc_hz"] == expected["nominal_fc_hz"],
+        "fc_min_match": actual["fc_min_hz"] == expected["fc_min_hz"],
+        "fc_max_match": actual["fc_max_hz"] == expected["fc_max_hz"],
+        "q_match": actual["quality_factor_q"] == expected["quality_factor_q"],
+        "cli_consistent": cli_data["nominal_fc_hz"] == actual["nominal_fc_hz"],
+    }
+    passed = all(checks.values())
+    return CheckResult(
+        case_id="case1_active_filter",
+        name="二阶 Sallen-Key 有源滤波容差诊断",
+        passed=passed,
+        summary=(
+            f"fc={actual['nominal_fc_hz']} Hz, 区间=[{actual['fc_min_hz']}, {actual['fc_max_hz']}] Hz, "
+            f"漂移=±{actual['tolerance_drift_pct']}%, 状态={actual['status']}"
+        ),
+        details={"checks": checks, "sha256_short": actual["sha256_short"]},
+    )
+
+
+def verify_case2() -> CheckResult:
+    """校验 Case 2：STM32 原理图网表到 C 头文件生成。"""
+    eprj3_path = ROOT / "examples/case2_mcu_controller/mcu_controller.eprj3"
+    expected = json.loads((ROOT / "examples/case2_mcu_controller/expected_output.json").read_text(encoding="utf-8"))
+
+    project = parse_eprj3(eprj3_path)
+    actual = generate_mcu_header(project)
+    rc, stdout, stderr = _run_cli(["--input", str(eprj3_path), "--mode", "mcu"])
+
+    assert rc == 0, f"CLI 返回非零退出码 {rc}: {stderr}"
+    cli_data = json.loads(stdout)
+
+    header_text = actual["header_content"]
+    missing_macros = [m for m in expected["required_macros"] if m not in header_text]
+
+    checks = {
+        "family_match": actual["mcu_family"] == expected["mcu_family"],
+        "model_match": actual["mcu_model"] == expected["mcu_model"],
+        "pin_count_match": actual["mapped_pin_count"] == expected["mapped_pin_count"],
+        "status_match": actual["status"] == expected["status"],
+        "all_macros_present": len(missing_macros) == 0,
+        "header_guard_present": "#ifndef BOARD_PINS_H" in header_text and "#endif /* BOARD_PINS_H */" in header_text,
+        "cli_consistent": cli_data["mapped_pin_count"] == actual["mapped_pin_count"],
+    }
+    passed = all(checks.values())
+    return CheckResult(
+        case_id="case2_mcu_controller",
+        name="STM32F103C8T6 引脚头文件自动生成",
+        passed=passed,
+        summary=f"MCU={actual['mcu_model']}, 映射引脚={actual['mapped_pin_count']} 个, 状态={actual['status']}",
+        details={"checks": checks, "missing_macros": missing_macros, "sha256_short": actual["sha256_short"]},
+    )
+
+
+def verify_case3() -> CheckResult:
+    """校验 Case 3：五维缺陷注入与门禁阻断。"""
+    eprj3_path = ROOT / "examples/case3_fault_injection/fault_injection.eprj3"
+    expected = json.loads((ROOT / "examples/case3_fault_injection/expected_output.json").read_text(encoding="utf-8"))
+
+    project = parse_eprj3(eprj3_path)
+    actual = audit_project_gate(project)
+    rc, stdout, stderr = _run_cli(["--input", str(eprj3_path), "--mode", "audit"])
+
+    assert rc == 0, f"CLI 返回非零退出码 {rc}: {stderr}"
+    cli_data = json.loads(stdout)
+
+    found_codes = {item["code"] for item in actual["issues"]}
+    missing_codes = [c for c in expected["required_error_codes"] if c not in found_codes]
+
+    checks = {
+        "gate_blocked": actual["gate_status"] == expected["gate_status"],
+        "min_errors_met": actual["error_count"] >= expected["min_error_count"],
+        "all_fault_codes_caught": len(missing_codes) == 0,
+        "cli_consistent": cli_data["gate_status"] == actual["gate_status"],
+    }
+    passed = all(checks.values())
+    return CheckResult(
+        case_id="case3_fault_injection",
+        name="五维故障注入与静态门禁拦截",
+        passed=passed,
+        summary=f"门禁状态={actual['gate_status']}, 检出错误={actual['error_count']} 项",
+        details={"checks": checks, "found_codes": sorted(found_codes), "missing_codes": missing_codes},
+    )
+
+
+def verify_error_handling() -> CheckResult:
+    """校验各类异常输入均能触发中文可读报错并阻断继续解析。"""
+    checks: dict[str, bool] = {}
+
+    # 1. 文件不存在 + CLI 非零退出码
+    rc, _, stderr = _run_cli(["--input", str(ROOT / "examples/not_exists.eprj3")])
+    checks["cli_missing_file_nonzero"] = rc == 2 and "工程文件不存在" in stderr
+    try:
+        parse_eprj3(ROOT / "examples/not_exists.eprj3")
+        checks["exc_missing_file"] = False
+    except Eprj3FileNotFoundError as exc:
+        checks["exc_missing_file"] = "工程文件不存在" in exc.message
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+
+        # 2. 非法 ZIP 格式
+        bad_zip = tmp / "corrupt.eprj3"
+        bad_zip.write_bytes(b"NOT_A_VALID_ZIP_CONTENT")
+        try:
+            parse_eprj3(bad_zip)
+            checks["exc_bad_zip"] = False
+        except Eprj3FormatError as exc:
+            checks["exc_bad_zip"] = "非法的 .eprj3 文件格式" in exc.message
+
+        # 3. Zip Slip 路径遍历防御
+        slip_zip = tmp / "slip.eprj3"
+        with zipfile.ZipFile(slip_zip, "w") as zf:
+            zf.writestr("../escape.json", "{}")
+        try:
+            parse_eprj3(slip_zip)
+            checks["exc_zip_slip"] = False
+        except Eprj3SecurityError as exc:
+            checks["exc_zip_slip"] = "路径遍历" in exc.message
+
+        # 4. 缺少 project.json
+        no_meta = tmp / "no_meta.eprj3"
+        with zipfile.ZipFile(no_meta, "w") as zf:
+            zf.writestr("SHEET/1.esch", '{"components": []}')
+        try:
+            parse_eprj3(no_meta)
+            checks["exc_missing_meta"] = False
+        except Eprj3StructureError as exc:
+            checks["exc_missing_meta"] = "缺少 project.json" in exc.message
+
+        # 5. 非法 JSON 内容
+        bad_json = tmp / "bad_json.eprj3"
+        with zipfile.ZipFile(bad_json, "w") as zf:
+            zf.writestr("project.json", "{invalid_json")
+            zf.writestr("SHEET/1.esch", '{"components": []}')
+        try:
+            parse_eprj3(bad_json)
+            checks["exc_invalid_json"] = False
+        except Eprj3ContentError as exc:
+            checks["exc_invalid_json"] = "JSON 解析失败" in exc.message
+
+    passed = all(checks.values())
+    return CheckResult(
+        case_id="error_handling_security",
+        name="异常捕获、ZipSlip 防御与中文错误提示",
+        passed=passed,
+        summary=f"通过 {sum(checks.values())}/{len(checks)} 项异常与安全边界断言",
+        details={"checks": checks},
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    parser = argparse.ArgumentParser(description="一键运行全部测试案例并生成结构化校验报告")
+    parser.add_argument("--init-fixtures", action="store_true", help="先重新生成 3 个标准 .eprj3 测试夹具")
+    parser.add_argument("--log-out", help="可选：将结构化文本与 JSON 校验报告写入指定日志文件")
+    args = parser.parse_args(argv)
+
+    if args.init_fixtures:
+        build_all_fixtures()
+
+    results = [
+        verify_case1(),
+        verify_case2(),
+        verify_case3(),
+        verify_error_handling(),
+    ]
+    all_passed = all(r.passed for r in results)
+
+    report = {
+        "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "python_version": sys.version.split()[0],
+        "overall_status": "ALL_PASSED" if all_passed else "FAILED",
+        "passed_count": sum(1 for r in results if r.passed),
+        "total_count": len(results),
+        "results": [asdict(r) for r in results],
+    }
+
+    lines = [
+        "========================================================================",
+        "嘉立创EDA AI Agent 技能套件 - 自动化校验报告",
+        f"执行时间 (UTC): {report['timestamp_utc']} | Python: {report['python_version']}",
+        "========================================================================",
+    ]
+    for r in results:
+        tag = "[PASS]" if r.passed else "[FAIL]"
+        lines.append(f"{tag} {r.case_id:<24} | {r.name} -> {r.summary}")
+    lines.extend(
+        [
+            "------------------------------------------------------------------------",
+            f"总计结果: {report['overall_status']} ({report['passed_count']}/{report['total_count']})",
+            "========================================================================",
+            "",
+            json.dumps(report, ensure_ascii=False, indent=2),
+        ]
+    )
+    output_text = "\n".join(lines)
+    print(output_text)
+
+    if args.log_out:
+        log_path = Path(args.log_out)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(output_text + "\n", encoding="utf-8")
+
+    return 0 if all_passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

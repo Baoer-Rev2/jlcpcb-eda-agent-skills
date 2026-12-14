@@ -1,0 +1,13 @@
+{
+  "skill": "eda-multi-model-gate",
+  "project_title": "Case3_Fault_Injection_Audit",
+  "gate_status": "GATE_BLOCKED",
+  "min_error_count": 5,
+  "required_error_codes": [
+    "ERR_INCOMPLETE_BOM",
+    "ERR_INVALID_VALUE",
+    "ERR_MISSING_DECOUPLING",
+    "ERR_FLOATING_CRITICAL_PIN",
+    "ERR_POWER_SHORT_RISK"
+  ]
+}

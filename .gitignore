@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Build & Temporary Outputs
+dist/
+build/
+tmp/
+*.tmp
+*.bak
+*.log.tmp
+
+# JLCEDA Pro temporary backups
+*.eprj3.bak
+*.lceda_cache/

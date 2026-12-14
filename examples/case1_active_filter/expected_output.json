@@ -1,0 +1,12 @@
+{
+  "skill": "eda-sim-doctor",
+  "project_title": "Case1_Active_LowPass_Filter",
+  "topology": "Sallen-Key 2nd-Order Low-Pass",
+  "nominal_fc_hz": 1591.55,
+  "fc_min_hz": 1500.75,
+  "fc_max_hz": 1692.24,
+  "tolerance_drift_pct": 6.33,
+  "quality_factor_q": 0.5,
+  "status": "PASS",
+  "issues": []
+}
