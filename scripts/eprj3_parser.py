@@ -271,12 +271,13 @@ def _normalize_components_and_nets(
 
         raw_components = payload.get("components")
         if raw_components is None and "_jsonl_records" in payload:
-            # 适配 JSONL 列表型结构: ["COMPONENT", {...}]
-            raw_components = [
-                rec[1]
-                for rec in payload["_jsonl_records"]
-                if isinstance(rec, list) and len(rec) >= 2 and rec[0] == "COMPONENT" and isinstance(rec[1], dict)
-            ]
+            # 适配 JSONL 列表型 ["COMPONENT", {...}] 与对象型 {"type": "COMPONENT", ...}
+            raw_components = []
+            for rec in payload["_jsonl_records"]:
+                if isinstance(rec, list) and len(rec) >= 2 and rec[0] == "COMPONENT" and isinstance(rec[1], dict):
+                    raw_components.append(rec[1])
+                elif isinstance(rec, dict) and rec.get("type") == "COMPONENT":
+                    raw_components.append(rec)
 
         if not isinstance(raw_components, list):
             raise Eprj3ContentError(
@@ -383,7 +384,7 @@ def parse_eprj3(file_path: str | Path) -> ParsedProject:
             sheet_members = sorted(
                 m
                 for m in members
-                if (m.lower().startswith("sheet/") and m.lower().endswith(".esch"))
+                if (m.lower().startswith("sheet/") and m.lower().endswith((".esch", ".esch2")))
                 or (m.lower().startswith("schematic/") and m.lower().endswith(".json"))
             )
             if not sheet_members:

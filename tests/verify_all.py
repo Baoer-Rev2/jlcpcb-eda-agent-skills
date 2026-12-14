@@ -151,6 +151,31 @@ def verify_case3() -> CheckResult:
     )
 
 
+def verify_real_555() -> CheckResult:
+    """校验真实 555 呼吸灯板（.esch2 JSON-Lines 格式）解析与静态门禁。"""
+    eprj3_path = ROOT / "examples/real_official_555/555_breathing_light.eprj3"
+    project = parse_eprj3(eprj3_path)
+    audit = audit_project_gate(project)
+    designators = {c.designator for c in project.components}
+
+    checks = {
+        "esch2_loaded": any(s.endswith(".esch2") for s in project.sheet_files),
+        "has_typec": "J1" in designators,
+        "has_tp4056": "U1" in designators,
+        "has_ne555": "U2" in designators,
+        "has_vbus_net": "VBUS_5V" in project.nets,
+        "gate_open": audit["gate_status"] == "GATE_OPEN_READY_FOR_CLI",
+    }
+    passed = all(checks.values())
+    return CheckResult(
+        case_id="real_official_555",
+        name="555 Type-C 锂电池呼吸灯 (.esch2 JSONL)",
+        passed=passed,
+        summary=f"器件={len(project.components)} 个, 网络={len(project.nets)} 条, 门禁={audit['gate_status']}",
+        details={"checks": checks, "sha256_short": project.sha256_short},
+    )
+
+
 def verify_error_handling() -> CheckResult:
     """校验各类异常输入均能触发中文可读报错并阻断继续解析。"""
     checks: dict[str, bool] = {}
@@ -233,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
         verify_case1(),
         verify_case2(),
         verify_case3(),
+        verify_real_555(),
         verify_error_handling(),
     ]
     all_passed = all(r.passed for r in results)

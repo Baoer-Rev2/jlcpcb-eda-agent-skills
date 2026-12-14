@@ -237,6 +237,49 @@ def build_all_fixtures() -> list[Path]:
         )
     )
 
+    # Case 4 (Real 555): 锂电池供电 Type-C 充电 555 呼吸灯板（SHEET/main/1.esch2 JSON-Lines 格式）
+    real_555_path = ROOT / "examples/real_official_555/555_breathing_light.eprj3"
+    real_555_path.parent.mkdir(parents=True, exist_ok=True)
+    real_555_jsonl = [
+        {"type": "DOCHEAD", "format": "esch2", "edaVersion": "4.1.128"},
+        {"type": "COMPONENT", "designator": "J1", "name": "TYPE-C-6P", "value": "USB-C-6P", "footprint": "USB-C-SMD_6P", "lcsc_part": "C2765186",
+         "pins": {"A4": "VBUS_5V", "B4": "VBUS_5V", "A5": "CC1", "B5": "CC2", "A1": "GND", "B1": "GND"}},
+        {"type": "COMPONENT", "designator": "R1", "name": "5.1k", "value": "5.1k", "footprint": "R0603", "lcsc_part": "C23186", "tolerance": "±1%",
+         "pins": {"1": "CC1", "2": "GND"}},
+        {"type": "COMPONENT", "designator": "R2", "name": "5.1k", "value": "5.1k", "footprint": "R0603", "lcsc_part": "C23186", "tolerance": "±1%",
+         "pins": {"1": "CC2", "2": "GND"}},
+        {"type": "COMPONENT", "designator": "U1", "name": "TP4056", "value": "TP4056", "footprint": "SOP-8_EP", "lcsc_part": "C16581",
+         "pins": {"4": "VBUS_5V", "3": "GND", "5": "VBAT", "2": "PROG", "8": "VBUS_5V"},
+         "pin_functions": {"4": "VCC", "3": "GND", "5": "BAT", "2": "PROG", "8": "CE"}},
+        {"type": "COMPONENT", "designator": "R3", "name": "1.2k", "value": "1.2k", "footprint": "R0603", "lcsc_part": "C22765", "tolerance": "±1%",
+         "pins": {"1": "PROG", "2": "GND"}},
+        {"type": "COMPONENT", "designator": "C1", "name": "10uF", "value": "10uF", "footprint": "C0603", "lcsc_part": "C19702", "tolerance": "±10%",
+         "pins": {"1": "VBUS_5V", "2": "GND"}},
+        {"type": "COMPONENT", "designator": "C2", "name": "100nF", "value": "100nF", "footprint": "C0603", "lcsc_part": "C14663", "tolerance": "±10%",
+         "pins": {"1": "VBUS_5V", "2": "GND"}},
+        {"type": "COMPONENT", "designator": "BT1", "name": "LI-ION-3.7V", "value": "3.7V_LiIon", "footprint": "JST-PH-2P", "lcsc_part": "C131337",
+         "pins": {"1": "VBAT", "2": "GND"}},
+        {"type": "COMPONENT", "designator": "U2", "name": "NE555DR", "value": "NE555DR", "footprint": "SOIC-8", "lcsc_part": "C46749",
+         "pins": {"8": "VBAT", "4": "VBAT", "1": "GND", "3": "PWM_LED", "2": "RC_555", "6": "RC_555", "7": "DIS_555"},
+         "pin_functions": {"8": "VCC", "4": "RST", "1": "GND", "3": "OUT"}},
+        {"type": "COMPONENT", "designator": "C4", "name": "100nF", "value": "100nF", "footprint": "C0603", "lcsc_part": "C14663", "tolerance": "±10%",
+         "pins": {"1": "VBAT", "2": "GND"}},
+        {"type": "COMPONENT", "designator": "R4", "name": "10k", "value": "10k", "footprint": "R0603", "lcsc_part": "C25804", "tolerance": "±1%",
+         "pins": {"1": "VBAT", "2": "RC_555"}},
+        {"type": "COMPONENT", "designator": "C3", "name": "100uF", "value": "100uF", "footprint": "C0805", "lcsc_part": "C14858", "tolerance": "±20%",
+         "pins": {"1": "RC_555", "2": "GND"}},
+        {"type": "COMPONENT", "designator": "R5", "name": "470R", "value": "470R", "footprint": "R0603", "lcsc_part": "C23179", "tolerance": "±1%",
+         "pins": {"1": "PWM_LED", "2": "LED_A"}},
+        {"type": "COMPONENT", "designator": "D1", "name": "LED_BLUE", "value": "LED_0603", "footprint": "LED0603", "lcsc_part": "C72041",
+         "pins": {"1": "LED_A", "2": "GND"}},
+    ]
+    with zipfile.ZipFile(real_555_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zi_meta = zipfile.ZipInfo("project.json", date_time=(2026, 12, 15, 0, 0, 0))
+        zf.writestr(zi_meta, json.dumps({"title": "555_Breathing_Light_TypeC", "edaVersion": "4.1.128"}, ensure_ascii=False, indent=2).encode("utf-8"))
+        zi_esch2 = zipfile.ZipInfo("SHEET/main/1.esch2", date_time=(2026, 12, 15, 0, 0, 0))
+        zf.writestr(zi_esch2, "\n".join(json.dumps(r, ensure_ascii=False) for r in real_555_jsonl).encode("utf-8"))
+    created.append(real_555_path)
+
     return created
 
 
