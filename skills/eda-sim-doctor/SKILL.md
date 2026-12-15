@@ -48,7 +48,29 @@ Agent 必须输出两部分内容：
 
 ---
 
-## 4. 异常与容错约定
+## 4. 嘉立创EDA专业版 CLI 实时诊断与画布自动回写（已实测）
+
+当本地已打开嘉立创EDA专业版（`V4.1.128+`）原理图画布时，可直接运行 [cli_filter_diagnose_tune.js](../../scripts/cli_filter_diagnose_tune.js) 执行真实画布闭环：
+
+```bash
+# 通过 Git Bash（或 PowerShell 配合 | Out-String）执行诊断、E24 阻值匹配与画布实时回写
+lceda-pro invoke --session <sessionId> \
+  --code-file scripts/cli_filter_diagnose_tune.js \
+  --args '{"targetFcHz":1000,"rTol":0.05,"cTol":0.10,"applyFix":true}'
+
+# 紧接着执行 0-ERC 门禁复检，确认无悬空引脚、无 ATTRMATCHCODE 料号不一致
+lceda-pro invoke --session <sessionId> \
+  --code-file scripts/cli_gate_check.js
+```
+
+### 核心工程闭环能力
+1. **防呆体检**：自动识别运放型号（拦截 `LM386` 等音频功放误用于精密滤波）并核查电源去耦电容（如 `C2 100nF`）。
+2. **E24 标准阻值匹配**：保持电容 `C1` 不变，反推目标 $f_c$ 所需理想阻值并自动匹配最接近的 E24 标准阻值（如 `1000 Hz` 匹配 `16kΩ`，误差 `-0.53%`）。
+3. **BOM/料号一致性同步（消除 `ATTRMATCHCODE`）**：在线检索对应阻值的真实立创商城 0603 器件并在原坐标与旋转角度下原地替换（离线时回退为 `otherProperty` 快照安全改值），同时更新画布顶部蓝色设计参数注释并保存。
+
+---
+
+## 5. 异常与容错约定
 
 - 若 `.eprj3` 损坏或缺少 RC/运放连接，必须直接返回解析模块的中文错误提示，严禁脑补未在网表中出现的阻容值。
 - 若器件未标注容差，默认按保守工程容差（电阻 `±1%`、电容 `±10%`）并在报告中显式注明“使用默认容差假设”。
