@@ -35,26 +35,34 @@ description: 执行多模型交叉审图与硬规则校验，并在全部门禁�
 
 ---
 
-## 4. 嘉立创EDA专业版 CLI 联动门禁
+## 4. 嘉立创EDA专业版 CLI 真实闭环联动（已实测）
 
-当门禁状态为 `GATE_OPEN` 时，按以下顺序验证并驱动本地嘉立创EDA专业版（`V4.1.70+`）CLI：
+当连接本地运行中的嘉立创EDA专业版客户端（`V4.1.128+`）时，优先使用本仓库提供的两个真实 CLI 闭环脚本直接作用于客户端活跃图形会话。
 
-```bash
-# 1. 环境与客户端健康检查
-lceda-pro doctor
+> **Windows PowerShell 输出捕获避坑**：`lceda-pro.exe` 为 Electron 入口，在 PowerShell 中直接执行不会输出到控制台，必须使用 `| Out-String` 管道或在 Git Bash（`bash.exe`）中调用，且每次调用后必须同时校验顶层 `ok` 与 `value` 业务字段。
 
-# 2. 打开本地工程会话
-lceda-pro session open
+### 步骤 A：获取活跃图形会话 ID
+```powershell
+lceda-pro doctor | Out-String
+lceda-pro session list | Out-String
+```
 
-# 3. 查询当前版本真实开放的 eda.* 接口（禁止硬编码猜接口）
-lceda-pro doc api
+### 步骤 B：原理图急救门禁体检（`scripts/cli_gate_check.js`）
+自动执行 `eda.sch_Document.save()` → `waitForAllDocsConsistent({ timeoutMs: 60000 })` → `eda.sch_Drc.check(true, false, true)` → `eda.sch_PrimitiveComponent.getAll()`，检出全部未编号位号（带 `?`）与官方 DRC 违规项并输出结构化门禁裁决（`GATE_BLOCKED` / `GATE_OPEN_READY_FOR_EXPORT`）：
+
+```powershell
+lceda-pro invoke --session <sessionId> --code-file scripts/cli_gate_check.js | Out-String
+```
+
+### 步骤 C：CLI 一键自动重编位号（`scripts/cli_auto_annotate.js`）
+针对门禁检出的未编号器件（如 `U?`、`R?`、`C?`、`LED?`、`USB?`），按前缀自动顺序编号（避开已有编号），严格遵循官方属性保护规范（先 `get(id)` 读取 `getState_OtherProperty()` 快照，再随新位号一并通过 `eda.sch_PrimitiveComponent.modify(id, { designator, otherProperty })` 写回，随后 `save()` 并读回校验）：
+
+```powershell
+lceda-pro invoke --session <sessionId> --code-file scripts/cli_auto_annotate.js | Out-String
 ```
 
 ### 导出阶段（门禁放行后执行）
-通过 `eda.*` 扩展 API 或 CLI 会话依次执行：
-1. 运行 PCB DRC 检查（确认零 DRC 违规）。
-2. 导出网表（Netlist）并与 `eprj3_parser.py` 静态提取结果核对一致。
-3. 导出 BOM 与 Gerber（`.zip`）至隔离输出目录。
+仅当 `cli_gate_check.js` 返回 `GATE_OPEN_READY_FOR_EXPORT` 且跨模型复核无异议时，放行导出 Netlist、BOM 与 Gerber（`.zip`）。
 
 ### 本地 CLI 不可用时的降级策略
 - 若本机尚未安装 `lceda-pro` / `easyeda-pro` CLI 或未开启专业版桌面端，门禁流程**不得伪造成功导出状态**，必须返回 `GATE_BLOCKED_CLI_UNAVAILABLE` 并输出前置静态审图报告与安装指引。
