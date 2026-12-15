@@ -1,22 +1,23 @@
 ========================================================================
 嘉立创EDA AI Agent 技能套件 - 自动化校验报告
-执行时间 (UTC): 2026-12-14T17:34:10Z | Python: 3.12.12
+执行时间 (UTC): 2026-12-15T18:47:01Z | Python: 3.12.12
 ========================================================================
 [PASS] case1_active_filter      | 二阶 Sallen-Key 有源滤波容差诊断 -> fc=1591.55 Hz, 区间=[1500.75, 1692.24] Hz, 漂移=±6.33%, 状态=PASS
 [PASS] case2_mcu_controller     | STM32F103C8T6 引脚头文件自动生成 -> MCU=STM32F103C8T6, 映射引脚=8 个, 状态=PASS
 [PASS] case3_fault_injection    | 五维故障注入与静态门禁拦截 -> 门禁状态=GATE_BLOCKED, 检出错误=6 项
 [PASS] real_official_555        | 555 Type-C 锂电池呼吸灯 (.esch2 JSONL) -> 器件=14 个, 网络=10 条, 门禁=GATE_OPEN_READY_FOR_CLI
+[PASS] real_mcu_tb6612          | 真实 Protel2 网表 <-> MSPM0 motor.h 对账修复 -> 修复前检出 3 类冲突 (MISMATCH/MISSING/SWAPPED) -> 修复后 0 conflicts (SYNC_PASSED)
 [PASS] error_handling_security  | 异常捕获、ZipSlip 防御与中文错误提示 -> 通过 6/6 项异常与安全边界断言
 ------------------------------------------------------------------------
-总计结果: ALL_PASSED (5/5)
+总计结果: ALL_PASSED (6/6)
 ========================================================================
 
 {
-  "timestamp_utc": "2026-12-14T17:34:10Z",
+  "timestamp_utc": "2026-12-15T18:47:01Z",
   "python_version": "3.12.12",
   "overall_status": "ALL_PASSED",
-  "passed_count": 5,
-  "total_count": 5,
+  "passed_count": 6,
+  "total_count": 6,
   "results": [
     {
       "case_id": "case1_active_filter",
@@ -91,6 +92,24 @@
           "gate_open": true
         },
         "sha256_short": "d2732f16cd35"
+      }
+    },
+    {
+      "case_id": "real_mcu_tb6612",
+      "name": "真实 Protel2 网表 <-> MSPM0 motor.h 对账修复",
+      "passed": true,
+      "summary": "修复前检出 3 类冲突 (MISMATCH/MISSING/SWAPPED) -> 修复后 0 conflicts (SYNC_PASSED)",
+      "details": {
+        "checks": {
+          "netlist_exists": true,
+          "before_blocked_nonzero": true,
+          "caught_swapped": true,
+          "caught_mismatch": true,
+          "caught_missing": true,
+          "after_fixed_zero_conflicts": true,
+          "backup_created": true,
+          "functions_preserved": true
+        }
       }
     },
     {

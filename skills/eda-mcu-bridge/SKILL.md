@@ -55,7 +55,30 @@ python scripts/eprj3_parser.py --input examples/case2_mcu_controller/mcu_control
 
 ---
 
-## 4. 异常处理
+## 4. 真实 Protel2 网表 ↔ MSPM0G3507 `motor.h` 双向防打架对账与一键修复（已实测）
+
+当本地嘉立创EDA专业版（`V4.1.128+`）原理图页通过 `eda.sch_ManufactureData.getNetlistFile('mspm0_tb6612_netlist', 'Protel2')` 导出真实 Protel 2.0 网表后，可使用 [mcu_pin_reconcile.py](../../scripts/mcu_pin_reconcile.py) 在编译/烧录前执行软硬双向防打架门禁：
+
+```bash
+# 1. 从第二张原理图页 P2 导出真实 Protel2 网表（绝不清空 P1）
+lceda-pro invoke --session <sessionId> --code-file scripts/gen_mcu_motor_sch.js
+
+# 2. 对账模式：检出 SWAPPED（引脚接反）/ MISMATCH（改板忘改代码）/ MISSING（漏写）/ CONFLICT（同引脚冲突）
+# 存在冲突时返回非零退出码（2），可直接接入 CI/编译前置门禁拦截烧录
+python scripts/mcu_pin_reconcile.py \
+  --netlist examples/real_mcu_tb6612/mspm0_tb6612_netlist.net \
+  --header examples/real_mcu_tb6612/motor.h
+
+# 3. 一键修复模式：先备份 motor.h.bak，原地修复宏定义与注释（保留所有函数声明），随后自动复检
+python scripts/mcu_pin_reconcile.py \
+  --netlist examples/real_mcu_tb6612/mspm0_tb6612_netlist.net \
+  --header examples/real_mcu_tb6612/motor.h \
+  --apply-fix
+```
+
+---
+
+## 5. 异常处理
 
 - 若工程中未检测到受支持的 MCU 型号，输出中文明确提示：`未在工程中识别到支持的 MCU（STM32 / MSPM0），请检查器件型号命名`。
 - 若网络名包含中文或非法 C 标识符字符，自动清洗并在注释中保留原始网络名以便溯源。

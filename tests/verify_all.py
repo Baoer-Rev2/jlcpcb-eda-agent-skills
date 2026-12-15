@@ -176,6 +176,74 @@ def verify_real_555() -> CheckResult:
     )
 
 
+def verify_mcu_tb6612_reconcile() -> CheckResult:
+    """校验真实 Protel2 网表与 MSPM0G3507 motor.h 双向防打架对账与一键修复。"""
+    netlist_path = ROOT / "examples/real_mcu_tb6612/mspm0_tb6612_netlist.net"
+    reconcile_script = ROOT / "scripts/mcu_pin_reconcile.py"
+
+    buggy_header_text = """#ifndef __MOTOR_H__
+#define __MOTOR_H__
+/*
+ * // G3507 <--> TB6612 引脚映射说明（待对账）
+ */
+/* ===================== 引脚宏定义区 ===================== */
+#define DC_MOTOR_PWMA_PORT          GPIOA
+#define DC_MOTOR_PWMA_PIN           DL_GPIO_PIN_12
+#define DC_MOTOR_AIN1_PORT          GPIOA
+#define DC_MOTOR_AIN1_PIN           DL_GPIO_PIN_9
+#define DC_MOTOR_AIN2_PORT          GPIOA
+#define DC_MOTOR_AIN2_PIN           DL_GPIO_PIN_8
+#define DC_MOTOR_BIN1_PORT          GPIOB
+#define DC_MOTOR_BIN1_PIN           DL_GPIO_PIN_18
+#define DC_MOTOR_BIN2_PORT          GPIOA
+#define DC_MOTOR_BIN2_PIN           DL_GPIO_PIN_6
+#define DC_MOTOR_PWMB_PORT          GPIOA
+#define DC_MOTOR_PWMB_PIN           DL_GPIO_PIN_13
+/* ===================== 引脚宏定义区结束 ===================== */
+void motor_init(void);
+void motor_set_duty(int ch, int duty);
+void motor_set_direction(int ch, int dir);
+#endif
+"""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_header = Path(tmpdir) / "motor.h"
+        tmp_header.write_text(buggy_header_text, encoding="utf-8")
+
+        p1 = subprocess.run(
+            [sys.executable, "-B", str(reconcile_script), "--netlist", str(netlist_path), "--header", str(tmp_header), "--json-only"],
+            cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+        )
+        before_data = json.loads(p1.stdout)
+        found_types = {c["type"] for c in before_data["conflicts"]}
+
+        p2 = subprocess.run(
+            [sys.executable, "-B", str(reconcile_script), "--netlist", str(netlist_path), "--header", str(tmp_header), "--apply-fix", "--json-only"],
+            cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+        )
+        after_data = json.loads(p2.stdout)
+        fixed_text = tmp_header.read_text(encoding="utf-8")
+        bak_exists = (Path(tmpdir) / "motor.h.bak").exists()
+
+    checks = {
+        "netlist_exists": netlist_path.exists() and netlist_path.stat().st_size > 1000,
+        "before_blocked_nonzero": p1.returncode == 2 and before_data["status"] == "SYNC_BLOCKED",
+        "caught_swapped": "SWAPPED" in found_types,
+        "caught_mismatch": "MISMATCH" in found_types,
+        "caught_missing": "MISSING" in found_types,
+        "after_fixed_zero_conflicts": p2.returncode == 0 and after_data["after"]["status"] == "SYNC_PASSED" and after_data["after"]["conflict_count"] == 0,
+        "backup_created": bak_exists,
+        "functions_preserved": all(fn in fixed_text for fn in ("motor_init", "motor_set_duty", "motor_set_direction")),
+    }
+    passed = all(checks.values())
+    return CheckResult(
+        case_id="real_mcu_tb6612",
+        name="真实 Protel2 网表 <-> MSPM0 motor.h 对账修复",
+        passed=passed,
+        summary=f"修复前检出 {before_data['conflict_count']} 类冲突 ({'/'.join(sorted(found_types))}) -> 修复后 0 conflicts ({after_data['after']['status']})",
+        details={"checks": checks},
+    )
+
+
 def verify_error_handling() -> CheckResult:
     """校验各类异常输入均能触发中文可读报错并阻断继续解析。"""
     checks: dict[str, bool] = {}
@@ -259,6 +327,7 @@ def main(argv: list[str] | None = None) -> int:
         verify_case2(),
         verify_case3(),
         verify_real_555(),
+        verify_mcu_tb6612_reconcile(),
         verify_error_handling(),
     ]
     all_passed = all(r.passed for r in results)

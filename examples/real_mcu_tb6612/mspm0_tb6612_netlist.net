@@ -1,0 +1,544 @@
+PROTEL NETLIST 2.0
+[
+DESIGNATOR
+C1
+FOOTPRINT
+C0603
+PARTTYPE
+0603B103K500NT
+DESCRIPTION
+容值:10nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Component Kind
+Standard
+Unique ID
+gge1
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603B103K500NT
+PCB Layer
+Default
+Name
+10nF
+Designator
+C1
+Symbol
+0603B103K500NT
+LCSC Part Name
+10nF ±10% 50V
+Supplier Part
+C57112
+Manufacturer
+FH(风华)
+Manufacturer Part
+0603B103K500NT
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603B103K500NT/58143.html
+Supplier
+LCSC
+3D Model Title
+C0603_L1.6-W0.8-H0.8
+Value
+10nF
+Tolerance
+±10%
+Voltage Rating
+50V
+Temperature Coefficient
+X7R
+Description
+容值:10nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R2
+FOOTPRINT
+R0603
+PARTTYPE
+0603WAF1002T5E
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Unique ID
+gge3
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+0603WAF1002T5E
+PCB Layer
+Default
+Symbol
+0603WAF1002T5E
+Designator
+R2
+LCSC Part Name
+厚膜电阻 10kΩ ±1% 100mW
+Supplier Part
+C25804
+Manufacturer
+UNI-ROYAL(厚声)
+Manufacturer Part
+0603WAF1002T5E
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/0603WAF1002T5E/26547.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+10kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+75V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Name
+10kΩ
+Description
+电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+U1
+FOOTPRINT
+SOIC-8_L5.0-W4.0-P1.27-LS6.0-BL
+PARTTYPE
+LM358DR2G
+DESCRIPTION
+放大器数:2;轨到轨:-;增益带宽积(GBW):-;输入失调电压(Vos):7mV;压摆率(SR):-;输入偏置电流(Ib):45nA;
+Component Kind
+Standard
+Unique ID
+gge4
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+LM358DR2G
+PCB Layer
+Default
+Symbol
+LM358DR2G
+Designator
+U1
+LCSC Part Name
+单电源双运算放大器
+Supplier Part
+C7950
+Manufacturer
+onsemi(安森美)
+Manufacturer Part
+LM358DR2G
+Supplier Footprint
+SOIC-8
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/LM358DR2G/8427.html
+Supplier
+LCSC
+3D Model Title
+SOIC-8_L5.0-W4.0-P1.27-LS6.0-BL
+Number of Channels
+2
+Rail to Rail
+-
+Gain Bandwidth Product
+-
+Vos - Input Offset Voltage
+7mV
+Input Offset Voltage Drift(Vos TC)
+7uV/℃
+Slew Rate
+-
+Ib - Input Bias Current
+45nA
+Input Offset Current(Ios)
+5nA
+Input Voltage Noise Density
+-
+Common Mode Rejection Ratio(CMRR)
+70dB
+Quiescent Current
+700uA
+Output Current
+40mA
+Operating Temperature
+0℃~+70℃
+Single supply
+3V~32V
+Dual Supply
+-16V~16V
+Features
+内置补偿；ESD保护
+Name
+LM358DR2G
+Description
+放大器数:2;轨到轨:-;增益带宽积(GBW):-;输入失调电压(Vos):7mV;压摆率(SR):-;输入偏置电流(Ib):45nA;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+C2
+FOOTPRINT
+C0603
+PARTTYPE
+CC0603KRX7R9BB104
+DESCRIPTION
+容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Component Kind
+Standard
+Unique ID
+gge5
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+CC0603KRX7R9BB104
+PCB Layer
+Default
+Name
+100nF
+Designator
+C2
+Symbol
+CC0603KRX7R9BB104
+LCSC Part Name
+100nF ±10% 50V
+Supplier Part
+C14663
+Manufacturer
+YAGEO(国巨)
+Manufacturer Part
+CC0603KRX7R9BB104
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/CC0603KRX7R9BB104/15331.html
+Supplier
+LCSC
+3D Model Title
+C0603_L1.6-W0.8-H0.8
+Value
+100nF
+Tolerance
+±10%
+Voltage Rating
+50V
+Temperature Coefficient
+X7R
+Description
+容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R1
+FOOTPRINT
+R0603
+PARTTYPE
+RMC060316K1%N
+DESCRIPTION
+电阻类型:厚膜电阻;阻值:16kΩ;精度:±1%;功率:100mW;工作电压:50V;温度系数:±100ppm/℃;
+Component Kind
+Standard
+Unique ID
+gge6
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+RMC060316K1%N
+PCB Layer
+Default
+Symbol
+RMC060316K1%N
+Designator
+R1
+LCSC Part Name
+16kΩ ±1% 100mW
+Supplier Part
+C325659
+Manufacturer
+Tyohm(幸亚电阻)
+Manufacturer Part
+RMC060316K1%N
+Supplier Footprint
+0603
+JLCPCB Part Class
+Extended Part
+Datasheet
+https://item.szlcsc.com/datasheet/RMC060316K1%2525N/305864.html
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+厚膜电阻
+Value
+16kΩ
+Tolerance
+±1%
+Power(Watts)
+100mW
+Voltage-Supply(Max)
+50V
+Temperature Coefficient
+±100ppm/℃
+Operating Temperature
+-55℃~+155℃
+Name
+16kΩ
+Description
+电阻类型:厚膜电阻;阻值:16kΩ;精度:±1%;功率:100mW;工作电压:50V;温度系数:±100ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+J1
+FOOTPRINT
+HDR-TH_8P-P2.54-V-F-S2.54
+PARTTYPE
+1*8P-2.54mm 针长11mm针宽0.6mm
+DESCRIPTION
+
+Component Kind
+Standard
+Unique ID
+gge7
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+1*8P-2.54mm 针长11mm针宽0.6mm
+PCB Layer
+Default
+Symbol
+1*8P-2.54MM 针长11MM针宽0.6MM
+Designator
+J1
+LCSC Part Name
+1*8P-2.54mm 针长11mm针宽0.6mm
+Supplier Part
+C9900024110
+Manufacturer
+
+Manufacturer Part
+1*8P-2.54mm 针长11mm针宽0.6mm
+Supplier Footprint
+1*8P-2.54mm
+JLCPCB Part Class
+Extended Part
+Datasheet
+
+Supplier
+LCSC
+3D Model Title
+HDR-TH_8P-P2.54-V-F-S2.54
+Name
+1*8P-2.54mm 针长11mm针宽0.6mm
+Description
+
+Reuse Block
+
+Group ID
+
+Channel ID
+
+Value
+MSPM0G3507_CTRL_8P
+
+*
+]
+[
+DESIGNATOR
+J2
+FOOTPRINT
+HDR-TH_8P-P2.54-V-F-S2.54
+PARTTYPE
+1*8P-2.54mm 针长11mm针宽0.6mm
+DESCRIPTION
+
+Component Kind
+Standard
+Unique ID
+gge8
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+1*8P-2.54mm 针长11mm针宽0.6mm
+PCB Layer
+Default
+Symbol
+1*8P-2.54MM 针长11MM针宽0.6MM
+Designator
+J2
+LCSC Part Name
+1*8P-2.54mm 针长11mm针宽0.6mm
+Supplier Part
+C9900024110
+Manufacturer
+
+Manufacturer Part
+1*8P-2.54mm 针长11mm针宽0.6mm
+Supplier Footprint
+1*8P-2.54mm
+JLCPCB Part Class
+Extended Part
+Datasheet
+
+Supplier
+LCSC
+3D Model Title
+HDR-TH_8P-P2.54-V-F-S2.54
+Name
+1*8P-2.54mm 针长11mm针宽0.6mm
+Description
+
+Reuse Block
+
+Group ID
+
+Channel ID
+
+Value
+TB6612FNG_DRV_8P
+
+*
+]
+(
+HPF_NODE 
+C1-2 0603B103K500NT-2 Passive 
+U1-3 LM358DR2G-1IN+ Passive 
+R1-2 RMC060316K1%N-2 Passive 
+)
+(
+VIN 
+C1-1 0603B103K500NT-1 Passive 
+R2-1 0603WAF1002T5E-1 Input   
+)
+(
+GND 
+R2-2 0603WAF1002T5E-2 Input   
+U1-4 LM358DR2G-GND Passive 
+U1-5 LM358DR2G-2IN+ Passive 
+C2-2 CC0603KRX7R9BB104-2 Passive 
+R1-1 RMC060316K1%N-1 Passive 
+J1-8 1*8P-2.54mm 针长11mm针宽0.6mm-8 Passive 
+J2-8 1*8P-2.54mm 针长11mm针宽0.6mm-8 Passive 
+)
+(
+VOUT 
+U1-1 LM358DR2G-1OUT Passive 
+U1-2 LM358DR2G-1IN- Passive 
+)
+(
+CH2_BUF_OUT 
+U1-6 LM358DR2G-2IN- Passive 
+U1-7 LM358DR2G-2OUT Passive 
+)
+(
+VCC 
+U1-8 LM358DR2G-VCC Passive 
+C2-1 CC0603KRX7R9BB104-1 Passive 
+)
+(
+PA12_PWMA 
+J1-1 1*8P-2.54mm 针长11mm针宽0.6mm-1 Passive 
+J2-1 1*8P-2.54mm 针长11mm针宽0.6mm-1 Passive 
+)
+(
+PA8_AIN1 
+J1-2 1*8P-2.54mm 针长11mm针宽0.6mm-2 Passive 
+J2-2 1*8P-2.54mm 针长11mm针宽0.6mm-2 Passive 
+)
+(
+PA9_AIN2 
+J1-3 1*8P-2.54mm 针长11mm针宽0.6mm-3 Passive 
+J2-3 1*8P-2.54mm 针长11mm针宽0.6mm-3 Passive 
+)
+(
+PB24_STBY 
+J1-4 1*8P-2.54mm 针长11mm针宽0.6mm-4 Passive 
+J2-4 1*8P-2.54mm 针长11mm针宽0.6mm-4 Passive 
+)
+(
+PB18_BIN1 
+J1-5 1*8P-2.54mm 针长11mm针宽0.6mm-5 Passive 
+J2-5 1*8P-2.54mm 针长11mm针宽0.6mm-5 Passive 
+)
+(
+PA7_BIN2 
+J1-6 1*8P-2.54mm 针长11mm针宽0.6mm-6 Passive 
+J2-6 1*8P-2.54mm 针长11mm针宽0.6mm-6 Passive 
+)
+(
+PA13_PWMB 
+J1-7 1*8P-2.54mm 针长11mm针宽0.6mm-7 Passive 
+J2-7 1*8P-2.54mm 针长11mm针宽0.6mm-7 Passive 
+)
