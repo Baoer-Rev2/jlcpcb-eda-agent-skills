@@ -351,10 +351,372 @@ def _normalize_components_and_nets(
 # ---------------------------------------------------------------------------
 
 
+def _resolve_attr_value(raw_val: Any, fallback_attrs: dict[str, Any]) -> str:
+    """解析属性值并展开形如 `={Value}` 的属性引用模板。"""
+    if raw_val is None:
+        return ""
+    text = str(raw_val).strip()
+    m = re.match(r"^=\{(.+)\}$", text)
+    if m:
+        ref_key = m.group(1).strip()
+        resolved = fallback_attrs.get(ref_key)
+        return str(resolved).strip() if resolved is not None else ""
+    return text
+
+
+def _transform_pin_coords(
+    px: float,
+    py: float,
+    cx: float,
+    cy: float,
+    rotation: float,
+    is_mirror: bool,
+) -> tuple[float, float]:
+    """将符号局部引脚坐标按器件位置、镜像与旋转角转换为画布世界坐标。"""
+    lx = -px if is_mirror else px
+    ly = py
+    rad = math.radians(rotation)
+    cos_r = math.cos(rad)
+    sin_r = math.sin(rad)
+    return cx + (lx * cos_r - ly * sin_r), cy + (lx * sin_r + ly * cos_r)
+
+
+def _parse_pipe_esch2(
+    raw_bytes: bytes,
+    sheet_label: str,
+) -> tuple[list[Component], dict[str, list[dict[str, str]]], str]:
+    """解析嘉立创EDA专业版文件夹工程中的 `||` 管道分隔 `.esch2` 记录流。"""
+    try:
+        text = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Eprj3ContentError(
+            "ERR_ENCODING",
+            f"工程文件 {sheet_label} 不是有效的 UTF-8 编码: {exc}",
+        ) from exc
+
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        raise Eprj3ContentError("ERR_EMPTY_JSON", f"工程文件 {sheet_label} 内容为空")
+
+    sections: list[dict[str, Any]] = []
+    cur_section: dict[str, Any] | None = None
+
+    for line_no, ln in enumerate(lines, start=1):
+        if "||" not in ln:
+            raise Eprj3ContentError(
+                "ERR_INVALID_JSON",
+                f"工程文件 JSON 解析失败（文件: {sheet_label}，第 {line_no} 行缺少 '||' 分隔符）",
+            )
+        hdr_raw, _, body_raw = ln.partition("||")
+        try:
+            hdr = json.loads(hdr_raw)
+        except json.JSONDecodeError as exc:
+            raise Eprj3ContentError(
+                "ERR_INVALID_JSON",
+                f"工程文件 JSON 解析失败（文件: {sheet_label}，第 {line_no} 行头部）: {exc.msg}",
+            ) from exc
+
+        body_trimmed = body_raw.rstrip("|").strip()
+        body: Any = None
+        if body_trimmed:
+            try:
+                body = json.loads(body_trimmed)
+            except json.JSONDecodeError as exc:
+                raise Eprj3ContentError(
+                    "ERR_INVALID_JSON",
+                    f"工程文件 JSON 解析失败（文件: {sheet_label}，第 {line_no} 行载荷）: {exc.msg}",
+                ) from exc
+
+        rec_type = hdr.get("type") if isinstance(hdr, dict) else None
+        if rec_type == "DOCHEAD":
+            cur_section = {
+                "head": body if isinstance(body, dict) else {},
+                "meta": {},
+                "records": [],
+            }
+            sections.append(cur_section)
+        elif cur_section is not None:
+            cur_section["records"].append((hdr, body))
+            if rec_type == "META" and isinstance(body, dict):
+                cur_section["meta"] = body
+
+    symbols: dict[str, dict[str, Any]] = {}
+    footprints: dict[str, str] = {}
+    devices: dict[str, dict[str, Any]] = {}
+    sch_pages: list[dict[str, Any]] = []
+    detected_version = ""
+
+    for sec in sections:
+        head = sec["head"]
+        doc_type = str(head.get("docType") or "")
+        doc_uuid = str(head.get("uuid") or "")
+        if not detected_version and head.get("editVersion"):
+            detected_version = str(head["editVersion"])
+
+        if doc_type == "SYMBOL" and doc_uuid:
+            rec_map: dict[str, tuple[str, Any]] = {}
+            for hdr, body in sec["records"]:
+                rid = hdr.get("id")
+                if rid:
+                    rec_map[str(rid)] = (str(hdr.get("type") or ""), body)
+            sym_attrs: dict[str, dict[str, Any]] = {}
+            sym_pins: dict[str, dict[str, Any]] = {}
+            for rid, (rtype, body) in rec_map.items():
+                if body is None or not isinstance(body, dict):
+                    continue
+                if rtype == "ATTR":
+                    pid = str(body.get("parentId") or "")
+                    sym_attrs.setdefault(pid, {})[str(body.get("key") or "")] = body.get("value")
+                elif rtype == "PIN":
+                    sym_pins[rid] = body
+            symbols[doc_uuid] = {"pins": sym_pins, "pin_attrs": sym_attrs}
+        elif doc_type == "FOOTPRINT" and doc_uuid:
+            footprints[doc_uuid] = str(sec["meta"].get("title") or "")
+        elif doc_type == "DEVICE" and doc_uuid:
+            devices[doc_uuid] = sec["meta"]
+        elif doc_type == "SCH_PAGE":
+            sch_pages.append(sec)
+
+    components: list[Component] = []
+    nets: dict[str, list[dict[str, str]]] = {}
+
+    def add_net_node(net_name: str, designator: str, pin: str, pin_name: str = "") -> None:
+        clean_net = (net_name or "").strip()
+        if not clean_net or clean_net.upper() == "NC":
+            return
+        nodes = nets.setdefault(clean_net, [])
+        entry = {"designator": designator, "pin": str(pin), "pin_name": pin_name}
+        if entry not in nodes:
+            nodes.append(entry)
+
+    for page in sch_pages:
+        rec_map = {}
+        for hdr, body in page["records"]:
+            rid = hdr.get("id")
+            if rid:
+                rec_map[str(rid)] = (str(hdr.get("type") or ""), body)
+
+        page_attrs: dict[str, dict[str, Any]] = {}
+        lines_by_group: dict[str, list[dict[str, Any]]] = {}
+        wire_ids: list[str] = []
+        comp_records: list[tuple[str, dict[str, Any]]] = []
+
+        for rid, (rtype, body) in rec_map.items():
+            if body is None or not isinstance(body, dict):
+                continue
+            if rtype == "ATTR":
+                pid = str(body.get("parentId") or "")
+                page_attrs.setdefault(pid, {})[str(body.get("key") or "")] = body.get("value")
+            elif rtype == "LINE":
+                group_id = str(body.get("lineGroup") or body.get("parentId") or "")
+                if group_id:
+                    lines_by_group.setdefault(group_id, []).append(body)
+            elif rtype == "WIRE":
+                wire_ids.append(rid)
+            elif rtype == "COMPONENT":
+                comp_records.append((rid, body))
+
+        # 收集命名导线网络及其端点坐标
+        named_wire_points: list[tuple[str, float, float]] = []
+        for wid in wire_ids:
+            net_name = str(page_attrs.get(wid, {}).get("NET") or "").strip()
+            if not net_name or net_name.upper() == "NC":
+                continue
+            nets.setdefault(net_name, [])
+            for ln_obj in lines_by_group.get(wid, []):
+                for kx, ky in (("startX", "startY"), ("endX", "endY")):
+                    if kx in ln_obj and ky in ln_obj:
+                        named_wire_points.append((net_name, float(ln_obj[kx]), float(ln_obj[ky])))
+
+        for cid, cbody in comp_records:
+            comp_attrs = page_attrs.get(cid, {})
+            dev_uid = str(comp_attrs.get("Device") or "")
+            sym_uid = str(comp_attrs.get("Symbol") or "")
+            dev_meta = devices.get(dev_uid, {})
+            dev_tags = [str(t) for t in (dev_meta.get("tags") or [])]
+            dev_attrs = dev_meta.get("attributes") if isinstance(dev_meta.get("attributes"), dict) else {}
+            dev_title = str(dev_meta.get("title") or "")
+
+            # 过滤图框、标题栏及明确不入 BOM 的特殊图形器件
+            if "特殊器件" in dev_tags or dev_title.startswith("Drawing-Symbol"):
+                continue
+            add_bom = str(comp_attrs.get("Add into BOM") or dev_attrs.get("Add into BOM") or "yes").lower()
+            if add_bom == "no" and not (comp_attrs.get("Designator") or dev_attrs.get("Designator")):
+                continue
+
+            merged_attrs: dict[str, Any] = dict(dev_attrs)
+            for k, v in comp_attrs.items():
+                if v is not None and str(v).strip() != "":
+                    merged_attrs[k] = v
+
+            designator = _resolve_attr_value(merged_attrs.get("Designator"), merged_attrs) or cid
+            raw_name = _resolve_attr_value(merged_attrs.get("Name"), merged_attrs)
+            raw_value = _resolve_attr_value(merged_attrs.get("Value"), merged_attrs)
+            value = raw_value or raw_name or dev_title or designator
+            name = dev_title or raw_name or value
+
+            fp_uid = str(merged_attrs.get("Footprint") or "")
+            footprint = footprints.get(fp_uid, "")
+            if not footprint and merged_attrs.get("FootprintName"):
+                try:
+                    fp_info = json.loads(str(merged_attrs["FootprintName"]))
+                    if isinstance(fp_info, dict):
+                        footprint = str(fp_info.get("name") or "")
+                except json.JSONDecodeError:
+                    pass
+            if not footprint:
+                footprint = str(merged_attrs.get("Supplier Footprint") or "").strip()
+
+            lcsc_part = str(merged_attrs.get("Supplier Part") or "").strip()
+            tolerance = str(merged_attrs.get("Tolerance") or "").strip()
+            category = "/".join(dev_tags)
+
+            sym_uid = sym_uid or str(dev_attrs.get("Symbol") or "")
+            sym_info = symbols.get(sym_uid, {})
+            pins: dict[str, str] = {}
+            pin_functions: dict[str, str] = {}
+
+            cx = float(cbody.get("x") or 0.0)
+            cy = float(cbody.get("y") or 0.0)
+            rot = float(cbody.get("rotation") or 0.0)
+            is_mirror = bool(cbody.get("isMirror"))
+
+            for pid, pbody in sym_info.get("pins", {}).items():
+                pattrs = sym_info.get("pin_attrs", {}).get(pid, {})
+                pin_num = str(pattrs.get("Pin Number") or pid).strip()
+                pin_name = str(pattrs.get("Pin Name") or "").strip()
+                if pin_name:
+                    pin_functions[pin_num] = pin_name
+
+                wx, wy = _transform_pin_coords(
+                    float(pbody.get("x") or 0.0),
+                    float(pbody.get("y") or 0.0),
+                    cx,
+                    cy,
+                    rot,
+                    is_mirror,
+                )
+                matched_net = ""
+                for net_name, nx, ny in named_wire_points:
+                    if abs(wx - nx) <= 1.0 and abs(wy - ny) <= 1.0:
+                        matched_net = net_name
+                        break
+                pins[pin_num] = matched_net
+                if matched_net:
+                    add_net_node(matched_net, designator, pin_num, pin_name)
+
+            components.append(
+                Component(
+                    designator=designator,
+                    name=name,
+                    value=value,
+                    footprint=footprint,
+                    lcsc_part=lcsc_part,
+                    tolerance=tolerance,
+                    category=category,
+                    pins=pins,
+                    pin_functions=pin_functions,
+                )
+            )
+
+    return components, nets, detected_version
+
+
+def _parse_folder_eprj3(
+    manifest_path: Path,
+    project_meta: dict[str, Any],
+    sha256_short: str,
+) -> ParsedProject:
+    """解析嘉立创EDA专业版文件夹化 `.eprj3` 工程目录（含 `||` 分隔 `.esch2`）。"""
+    project_root = manifest_path.parent
+    sch_dir = project_root / "sch"
+    sheet_paths: list[Path] = []
+    if sch_dir.is_dir():
+        sheet_paths = sorted(sch_dir.rglob("*.esch2")) + sorted(sch_dir.rglob("*.esch"))
+    else:
+        sheet_paths = sorted(project_root.rglob("*.esch2")) + sorted(project_root.rglob("*.esch"))
+
+    if not sheet_paths:
+        raise Eprj3StructureError(
+            "ERR_MISSING_SCHEMATIC",
+            f"文件夹工程 {project_root.name} 内缺少原理图文件（sch/**/*.esch2）",
+        )
+
+    all_components: list[Component] = []
+    merged_nets: dict[str, list[dict[str, str]]] = {}
+    json_sheet_payloads: list[tuple[str, Any]] = []
+    sheet_files: list[str] = []
+    detected_version = ""
+
+    for sp in sheet_paths:
+        rel_label = sp.relative_to(project_root).as_posix()
+        sheet_files.append(rel_label)
+        raw_bytes = sp.read_bytes()
+        text_preview = raw_bytes.decode("utf-8", errors="ignore").lstrip()
+        if "||" in text_preview and text_preview.startswith("{"):
+            comps, nets, ver = _parse_pipe_esch2(raw_bytes, rel_label)
+            all_components.extend(comps)
+            for net_name, nodes in nets.items():
+                target = merged_nets.setdefault(net_name, [])
+                for node in nodes:
+                    if node not in target:
+                        target.append(node)
+            if ver and not detected_version:
+                detected_version = ver
+        else:
+            json_sheet_payloads.append((rel_label, _safe_json_loads(raw_bytes, rel_label)))
+
+    if json_sheet_payloads:
+        j_comps, j_nets = _normalize_components_and_nets(json_sheet_payloads)
+        all_components.extend(j_comps)
+        for net_name, nodes in j_nets.items():
+            target = merged_nets.setdefault(net_name, [])
+            for node in nodes:
+                if node not in target:
+                    target.append(node)
+
+    eda_version = str(
+        project_meta.get("edaVersion")
+        or project_meta.get("eda_version")
+        or detected_version
+        or "unknown"
+    )
+    return ParsedProject(
+        source_file=str(manifest_path),
+        sha256_short=sha256_short,
+        title=str(project_meta.get("title") or project_meta.get("name") or manifest_path.stem),
+        eda_version=eda_version,
+        sheet_files=sheet_files,
+        components=all_components,
+        nets=merged_nets,
+        metadata={k: v for k, v in project_meta.items() if k not in {"title", "name", "edaVersion"}},
+    )
+
+
 def parse_eprj3(file_path: str | Path) -> ParsedProject:
-    """安全解包并解析嘉立创EDA专业版 `.eprj3` 工程文件。"""
+    """安全解包并解析嘉立创EDA专业版 `.eprj3` 工程文件（兼容 ZIP 归档与文件夹工程）。"""
     path = Path(file_path)
-    if not path.exists() or not path.is_file():
+    if not path.exists():
+        raise Eprj3FileNotFoundError("ERR_FILE_NOT_FOUND", f"工程文件不存在或不是有效文件: {path}")
+
+    if path.is_dir():
+        candidate = path / f"{path.name}.eprj3"
+        if not candidate.is_file():
+            found = sorted(path.glob("*.eprj3"))
+            if not found:
+                raise Eprj3StructureError(
+                    "ERR_MISSING_PROJECT_JSON",
+                    f"工程目录 {path.name} 内缺少 .eprj3 索引文件",
+                )
+            candidate = found[0]
+        raw_bytes = candidate.read_bytes()
+        sha256_short = hashlib.sha256(raw_bytes).hexdigest()[:12]
+        project_meta = _safe_json_loads(raw_bytes, candidate.name)
+        if not isinstance(project_meta, dict):
+            raise Eprj3ContentError("ERR_PROJECT_META", f"{candidate.name} 顶层必须为 JSON 对象")
+        return _parse_folder_eprj3(candidate, project_meta, sha256_short)
+
+    if not path.is_file():
         raise Eprj3FileNotFoundError("ERR_FILE_NOT_FOUND", f"工程文件不存在或不是有效文件: {path}")
 
     if path.suffix.lower() != ".eprj3":
@@ -362,6 +724,22 @@ def parse_eprj3(file_path: str | Path) -> ParsedProject:
 
     raw_bytes = path.read_bytes()
     sha256_short = hashlib.sha256(raw_bytes).hexdigest()[:12]
+
+    if not zipfile.is_zipfile(path):
+        # 兼容文件夹化工程的 .eprj3 JSON 索引文件
+        try:
+            text = raw_bytes.decode("utf-8").strip()
+            project_meta = json.loads(text) if text else None
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            project_meta = None
+        if isinstance(project_meta, dict) and (
+            project_meta.get("format") == "folder" or (path.parent / "sch").is_dir()
+        ):
+            return _parse_folder_eprj3(path, project_meta, sha256_short)
+        raise Eprj3FormatError(
+            "ERR_NOT_A_ZIP",
+            f"非法的 .eprj3 文件格式（既非标准 ZIP 归档，也非文件夹工程索引）: {path.name}",
+        )
 
     try:
         with zipfile.ZipFile(path, "r") as zf:
@@ -952,18 +1330,65 @@ def build_cli() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="嘉立创EDA专业版（.eprj3）工程解包与 AI Agent 辅助诊断 CLI",
     )
-    parser.add_argument("--input", "-i", required=True, help="输入的 .eprj3 工程文件路径")
+    parser.add_argument(
+        "--input",
+        "-i",
+        required=True,
+        help="输入的 .eprj3 工程路径（支持 ZIP 归档、文件夹工程索引 .eprj3 或工程根目录）",
+    )
     parser.add_argument(
         "--mode",
         "-m",
         choices=["extract", "filter", "mcu", "audit"],
-        default="extract",
+        default=None,
         help="执行模式: extract(解包网表) | filter(模拟滤波诊断) | mcu(MCU头文件生成) | audit(五维门禁审计)",
+    )
+    parser.add_argument(
+        "--extract",
+        action="store_true",
+        help="语义别名，等价于 --mode extract",
+    )
+    parser.add_argument(
+        "--analyze-filter",
+        action="store_true",
+        help="语义别名（对应 eda-sim-doctor/SKILL.md），等价于 --mode filter",
+    )
+    parser.add_argument(
+        "--gen-mcu-header",
+        action="store_true",
+        help="语义别名（对应 eda-mcu-bridge/SKILL.md），等价于 --mode mcu",
+    )
+    parser.add_argument(
+        "--audit",
+        action="store_true",
+        help="语义别名（对应 eda-multi-model-gate/SKILL.md），等价于 --mode audit",
     )
     parser.add_argument("--output", "-o", help="可选：将 JSON 结果写入指定文件")
     parser.add_argument("--header-out", help="可选（mcu 模式）：将生成的 C 头文件写入指定路径")
     parser.add_argument("--pretty", action="store_true", help="格式化缩进输出 JSON")
     return parser
+
+
+def _resolve_cli_mode(parser: argparse.ArgumentParser, args: argparse.Namespace) -> str:
+    """统一解析 `--mode` 与三份 SKILL.md 的语义化模式参数别名。"""
+    alias_flags = [
+        ("extract", bool(args.extract), "--extract"),
+        ("filter", bool(args.analyze_filter), "--analyze-filter"),
+        ("mcu", bool(args.gen_mcu_header), "--gen-mcu-header"),
+        ("audit", bool(args.audit), "--audit"),
+    ]
+    active_aliases = [(mode_name, flag_name) for mode_name, enabled, flag_name in alias_flags if enabled]
+    if len(active_aliases) > 1:
+        names = " / ".join(flag for _, flag in active_aliases)
+        parser.error(f"不能同时指定多个互斥的执行模式参数: {names}")
+
+    if active_aliases:
+        alias_mode, alias_flag = active_aliases[0]
+        if args.mode and args.mode != alias_mode:
+            parser.error(f"参数冲突: --mode {args.mode} 与 {alias_flag} 语义不一致")
+        return alias_mode
+
+    return args.mode or "extract"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -973,14 +1398,16 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8")
 
-    args = build_cli().parse_args(argv)
+    parser = build_cli()
+    args = parser.parse_args(argv)
+    mode = _resolve_cli_mode(parser, args)
     try:
         project = parse_eprj3(args.input)
-        if args.mode == "extract":
+        if mode == "extract":
             result = project.to_dict()
-        elif args.mode == "filter":
+        elif mode == "filter":
             result = analyze_active_filter(project)
-        elif args.mode == "mcu":
+        elif mode == "mcu":
             result = generate_mcu_header(project)
             if args.header_out:
                 out_h = Path(args.header_out)

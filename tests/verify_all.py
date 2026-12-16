@@ -61,9 +61,12 @@ def verify_case1() -> CheckResult:
     project = parse_eprj3(eprj3_path)
     actual = analyze_active_filter(project)
     rc, stdout, stderr = _run_cli(["--input", str(eprj3_path), "--mode", "filter"])
+    rc_alias, stdout_alias, stderr_alias = _run_cli(["--input", str(eprj3_path), "--analyze-filter"])
 
     assert rc == 0, f"CLI 返回非零退出码 {rc}: {stderr}"
+    assert rc_alias == 0, f"CLI 别名参数返回非零退出码 {rc_alias}: {stderr_alias}"
     cli_data = json.loads(stdout)
+    alias_data = json.loads(stdout_alias)
 
     checks = {
         "status_match": actual["status"] == expected["status"],
@@ -72,6 +75,7 @@ def verify_case1() -> CheckResult:
         "fc_max_match": actual["fc_max_hz"] == expected["fc_max_hz"],
         "q_match": actual["quality_factor_q"] == expected["quality_factor_q"],
         "cli_consistent": cli_data["nominal_fc_hz"] == actual["nominal_fc_hz"],
+        "cli_alias_consistent": alias_data["nominal_fc_hz"] == actual["nominal_fc_hz"],
     }
     passed = all(checks.values())
     return CheckResult(
@@ -94,9 +98,12 @@ def verify_case2() -> CheckResult:
     project = parse_eprj3(eprj3_path)
     actual = generate_mcu_header(project)
     rc, stdout, stderr = _run_cli(["--input", str(eprj3_path), "--mode", "mcu"])
+    rc_alias, stdout_alias, stderr_alias = _run_cli(["--input", str(eprj3_path), "--gen-mcu-header"])
 
     assert rc == 0, f"CLI 返回非零退出码 {rc}: {stderr}"
+    assert rc_alias == 0, f"CLI 别名参数返回非零退出码 {rc_alias}: {stderr_alias}"
     cli_data = json.loads(stdout)
+    alias_data = json.loads(stdout_alias)
 
     header_text = actual["header_content"]
     missing_macros = [m for m in expected["required_macros"] if m not in header_text]
@@ -109,6 +116,7 @@ def verify_case2() -> CheckResult:
         "all_macros_present": len(missing_macros) == 0,
         "header_guard_present": "#ifndef BOARD_PINS_H" in header_text and "#endif /* BOARD_PINS_H */" in header_text,
         "cli_consistent": cli_data["mapped_pin_count"] == actual["mapped_pin_count"],
+        "cli_alias_consistent": alias_data["mapped_pin_count"] == actual["mapped_pin_count"],
     }
     passed = all(checks.values())
     return CheckResult(
@@ -128,9 +136,12 @@ def verify_case3() -> CheckResult:
     project = parse_eprj3(eprj3_path)
     actual = audit_project_gate(project)
     rc, stdout, stderr = _run_cli(["--input", str(eprj3_path), "--mode", "audit"])
+    rc_alias, stdout_alias, stderr_alias = _run_cli(["--input", str(eprj3_path), "--audit"])
 
     assert rc == 0, f"CLI 返回非零退出码 {rc}: {stderr}"
+    assert rc_alias == 0, f"CLI 别名参数返回非零退出码 {rc_alias}: {stderr_alias}"
     cli_data = json.loads(stdout)
+    alias_data = json.loads(stdout_alias)
 
     found_codes = {item["code"] for item in actual["issues"]}
     missing_codes = [c for c in expected["required_error_codes"] if c not in found_codes]
@@ -140,6 +151,7 @@ def verify_case3() -> CheckResult:
         "min_errors_met": actual["error_count"] >= expected["min_error_count"],
         "all_fault_codes_caught": len(missing_codes) == 0,
         "cli_consistent": cli_data["gate_status"] == actual["gate_status"],
+        "cli_alias_consistent": alias_data["gate_status"] == actual["gate_status"],
     }
     passed = all(checks.values())
     return CheckResult(
@@ -152,11 +164,17 @@ def verify_case3() -> CheckResult:
 
 
 def verify_real_555() -> CheckResult:
-    """校验真实 555 呼吸灯板（.esch2 JSON-Lines 格式）解析与静态门禁。"""
+    """校验真实 555 呼吸灯板（ZIP 与文件夹 `.eprj3`/`.esch2` 格式）解析与静态门禁。"""
     eprj3_path = ROOT / "examples/real_official_555/555_breathing_light.eprj3"
     project = parse_eprj3(eprj3_path)
     audit = audit_project_gate(project)
     designators = {c.designator for c in project.components}
+
+    folder_dir = ROOT / "555测试/555_Breath_Real"
+    folder_eprj3 = folder_dir / "555_Breath_Real.eprj3"
+    folder_proj_file = parse_eprj3(folder_eprj3)
+    folder_proj_dir = parse_eprj3(folder_dir)
+    folder_names = {c.name for c in folder_proj_file.components}
 
     checks = {
         "esch2_loaded": any(s.endswith(".esch2") for s in project.sheet_files),
@@ -165,14 +183,21 @@ def verify_real_555() -> CheckResult:
         "has_ne555": "U2" in designators,
         "has_vbus_net": "VBUS_5V" in project.nets,
         "gate_open": audit["gate_status"] == "GATE_OPEN_READY_FOR_CLI",
+        "folder_file_loaded": len(folder_proj_file.components) > 0 and folder_proj_file.eda_version == "4.1.128",
+        "folder_dir_loaded": len(folder_proj_dir.components) == len(folder_proj_file.components),
+        "folder_has_vbus_net": "VBUS_5V" in folder_proj_file.nets,
+        "folder_has_ne555_tp4056": "NE555P" in folder_names and any("TP4056" in n for n in folder_names),
     }
     passed = all(checks.values())
     return CheckResult(
         case_id="real_official_555",
-        name="555 Type-C 锂电池呼吸灯 (.esch2 JSONL)",
+        name="555 Type-C 锂电池呼吸灯 (ZIP + 文件夹 .esch2)",
         passed=passed,
-        summary=f"器件={len(project.components)} 个, 网络={len(project.nets)} 条, 门禁={audit['gate_status']}",
-        details={"checks": checks, "sha256_short": project.sha256_short},
+        summary=(
+            f"ZIP 器件={len(project.components)} 个/门禁={audit['gate_status']}; "
+            f"文件夹 .esch2 器件={len(folder_proj_file.components)} 个 (v{folder_proj_file.eda_version})"
+        ),
+        details={"checks": checks, "sha256_short": project.sha256_short, "folder_sha256_short": folder_proj_file.sha256_short},
     )
 
 
@@ -224,6 +249,22 @@ void motor_set_direction(int ch, int dir);
         fixed_text = tmp_header.read_text(encoding="utf-8")
         bak_exists = (Path(tmpdir) / "motor.h.bak").exists()
 
+    # 只读校验仓库内的演示样本（motor.h 应触发冲突拦截，motor_fixed.h 应通过）
+    repo_buggy = ROOT / "examples/real_mcu_tb6612/motor.h"
+    repo_fixed = ROOT / "examples/real_mcu_tb6612/motor_fixed.h"
+    p_repo_buggy = subprocess.run(
+        [sys.executable, "-B", str(reconcile_script), "--netlist", str(netlist_path), "--header", str(repo_buggy), "--json-only"],
+        cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+    )
+    repo_buggy_data = json.loads(p_repo_buggy.stdout)
+    repo_buggy_types = {c["type"] for c in repo_buggy_data["conflicts"]}
+
+    p_repo_fixed = subprocess.run(
+        [sys.executable, "-B", str(reconcile_script), "--netlist", str(netlist_path), "--header", str(repo_fixed), "--json-only"],
+        cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+    )
+    repo_fixed_data = json.loads(p_repo_fixed.stdout)
+
     checks = {
         "netlist_exists": netlist_path.exists() and netlist_path.stat().st_size > 1000,
         "before_blocked_nonzero": p1.returncode == 2 and before_data["status"] == "SYNC_BLOCKED",
@@ -233,6 +274,8 @@ void motor_set_direction(int ch, int dir);
         "after_fixed_zero_conflicts": p2.returncode == 0 and after_data["after"]["status"] == "SYNC_PASSED" and after_data["after"]["conflict_count"] == 0,
         "backup_created": bak_exists,
         "functions_preserved": all(fn in fixed_text for fn in ("motor_init", "motor_set_duty", "motor_set_direction")),
+        "repo_demo_motor_blocked": p_repo_buggy.returncode == 2 and repo_buggy_data["status"] == "SYNC_BLOCKED" and {"SWAPPED", "MISMATCH", "MISSING"} <= repo_buggy_types,
+        "repo_demo_fixed_passed": p_repo_fixed.returncode == 0 and repo_fixed_data["status"] == "SYNC_PASSED" and repo_fixed_data["conflict_count"] == 0,
     }
     passed = all(checks.values())
     return CheckResult(

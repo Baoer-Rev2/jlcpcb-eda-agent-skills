@@ -1,11 +1,11 @@
 ========================================================================
 嘉立创EDA AI Agent 技能套件 - 自动化校验报告
-执行时间 (UTC): 2026-12-15T18:47:01Z | Python: 3.12.12
+执行时间 (UTC): 2026-12-16T09:56:31Z | Python: 3.12.12
 ========================================================================
 [PASS] case1_active_filter      | 二阶 Sallen-Key 有源滤波容差诊断 -> fc=1591.55 Hz, 区间=[1500.75, 1692.24] Hz, 漂移=±6.33%, 状态=PASS
 [PASS] case2_mcu_controller     | STM32F103C8T6 引脚头文件自动生成 -> MCU=STM32F103C8T6, 映射引脚=8 个, 状态=PASS
 [PASS] case3_fault_injection    | 五维故障注入与静态门禁拦截 -> 门禁状态=GATE_BLOCKED, 检出错误=6 项
-[PASS] real_official_555        | 555 Type-C 锂电池呼吸灯 (.esch2 JSONL) -> 器件=14 个, 网络=10 条, 门禁=GATE_OPEN_READY_FOR_CLI
+[PASS] real_official_555        | 555 Type-C 锂电池呼吸灯 (ZIP + 文件夹 .esch2) -> ZIP 器件=14 个/门禁=GATE_OPEN_READY_FOR_CLI; 文件夹 .esch2 器件=12 个 (v4.1.128)
 [PASS] real_mcu_tb6612          | 真实 Protel2 网表 <-> MSPM0 motor.h 对账修复 -> 修复前检出 3 类冲突 (MISMATCH/MISSING/SWAPPED) -> 修复后 0 conflicts (SYNC_PASSED)
 [PASS] error_handling_security  | 异常捕获、ZipSlip 防御与中文错误提示 -> 通过 6/6 项异常与安全边界断言
 ------------------------------------------------------------------------
@@ -13,7 +13,7 @@
 ========================================================================
 
 {
-  "timestamp_utc": "2026-12-15T18:47:01Z",
+  "timestamp_utc": "2026-12-16T09:56:31Z",
   "python_version": "3.12.12",
   "overall_status": "ALL_PASSED",
   "passed_count": 6,
@@ -31,7 +31,8 @@
           "fc_min_match": true,
           "fc_max_match": true,
           "q_match": true,
-          "cli_consistent": true
+          "cli_consistent": true,
+          "cli_alias_consistent": true
         },
         "sha256_short": "01913c3b7e8d"
       }
@@ -49,7 +50,8 @@
           "status_match": true,
           "all_macros_present": true,
           "header_guard_present": true,
-          "cli_consistent": true
+          "cli_consistent": true,
+          "cli_alias_consistent": true
         },
         "missing_macros": [],
         "sha256_short": "464d751f5d41"
@@ -65,7 +67,8 @@
           "gate_blocked": true,
           "min_errors_met": true,
           "all_fault_codes_caught": true,
-          "cli_consistent": true
+          "cli_consistent": true,
+          "cli_alias_consistent": true
         },
         "found_codes": [
           "ERR_FLOATING_CRITICAL_PIN",
@@ -79,9 +82,9 @@
     },
     {
       "case_id": "real_official_555",
-      "name": "555 Type-C 锂电池呼吸灯 (.esch2 JSONL)",
+      "name": "555 Type-C 锂电池呼吸灯 (ZIP + 文件夹 .esch2)",
       "passed": true,
-      "summary": "器件=14 个, 网络=10 条, 门禁=GATE_OPEN_READY_FOR_CLI",
+      "summary": "ZIP 器件=14 个/门禁=GATE_OPEN_READY_FOR_CLI; 文件夹 .esch2 器件=12 个 (v4.1.128)",
       "details": {
         "checks": {
           "esch2_loaded": true,
@@ -89,9 +92,14 @@
           "has_tp4056": true,
           "has_ne555": true,
           "has_vbus_net": true,
-          "gate_open": true
+          "gate_open": true,
+          "folder_file_loaded": true,
+          "folder_dir_loaded": true,
+          "folder_has_vbus_net": true,
+          "folder_has_ne555_tp4056": true
         },
-        "sha256_short": "d2732f16cd35"
+        "sha256_short": "d2732f16cd35",
+        "folder_sha256_short": "b6c062874068"
       }
     },
     {
@@ -108,7 +116,9 @@
           "caught_missing": true,
           "after_fixed_zero_conflicts": true,
           "backup_created": true,
-          "functions_preserved": true
+          "functions_preserved": true,
+          "repo_demo_motor_blocked": true,
+          "repo_demo_fixed_passed": true
         }
       }
     },

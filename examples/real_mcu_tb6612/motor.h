@@ -2,14 +2,14 @@
  * @file    motor.h
  * @brief   TI MSPM0G3507 + TB6612FNG 双路直流电机驱动头文件（待对账样本）
  *
- * // G3507 <--> TB6612 引脚映射说明（已由 eda-mcu-bridge 按真实网表自动同步）：
+ * // G3507 <--> TB6612 引脚映射说明（含刻意注入的 3 类软硬打架 Bug）：
  * //   PA12 <--> PWMA
- * //   PA8  <--> AIN1
- * //   PA9  <--> AIN2
- * //   PB24 <--> STBY
+ * //   PA9  <--> AIN1   [Bug 1: 与 AIN2 写反，原理图为 PA8]
+ * //   PA8  <--> AIN2   [Bug 1: 与 AIN1 写反，原理图为 PA9]
  * //   PB18 <--> BIN1
- * //   PA7  <--> BIN2
+ * //   PA6  <--> BIN2   [Bug 2: 改板忘改代码，原理图已改为 PA7]
  * //   PA13 <--> PWMB
+ * //   (Bug 3: 漏写 STBY -> PB24 宏定义)
  */
 
 #ifndef __MOTOR_H__
@@ -24,22 +24,19 @@
 #define DC_MOTOR_PWMA_PIN           DL_GPIO_PIN_12
 
 #define DC_MOTOR_AIN1_PORT          GPIOA
-#define DC_MOTOR_AIN1_PIN           DL_GPIO_PIN_8
+#define DC_MOTOR_AIN1_PIN           DL_GPIO_PIN_9
 
 #define DC_MOTOR_AIN2_PORT          GPIOA
-#define DC_MOTOR_AIN2_PIN           DL_GPIO_PIN_9
+#define DC_MOTOR_AIN2_PIN           DL_GPIO_PIN_8
 
 #define DC_MOTOR_BIN1_PORT          GPIOB
 #define DC_MOTOR_BIN1_PIN           DL_GPIO_PIN_18
 
 #define DC_MOTOR_BIN2_PORT          GPIOA
-#define DC_MOTOR_BIN2_PIN           DL_GPIO_PIN_7
+#define DC_MOTOR_BIN2_PIN           DL_GPIO_PIN_6
 
 #define DC_MOTOR_PWMB_PORT          GPIOA
 #define DC_MOTOR_PWMB_PIN           DL_GPIO_PIN_13
-
-#define DC_MOTOR_STBY_PORT          GPIOB
-#define DC_MOTOR_STBY_PIN           DL_GPIO_PIN_24
 /* ===================== 引脚宏定义区结束 ===================== */
 
 typedef enum {
