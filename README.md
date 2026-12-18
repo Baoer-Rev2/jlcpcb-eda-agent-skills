@@ -1,4 +1,4 @@
-#嘉立创EDA AI生态热身赛
+#嘉立创EDA AI生态热身赛 #嘉立创EDAAI生态热身赛
 
 # 嘉立创EDA AI Agent 硬件验证与固件桥接技能套件（`jlcpcb-eda-agent-skills`）
 
